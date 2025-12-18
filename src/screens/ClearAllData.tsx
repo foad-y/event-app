@@ -19,7 +19,7 @@ const ClearAllData = () => {
       tx.executeSql('drop table users')
       tx.executeSql('drop table mainUser')
       tx.executeSql(
-        "create table if not exists mainUser (id integer primary key not null, fullName text);"
+        "create table if not exists mainUser (id integer primary key not null, fullName text);" 
       );
       navigation.navigate('Register')
     });

@@ -1,4 +1,3 @@
-/* eslint-disable no-shadow */
 /* eslint-disable prettier/prettier */
 import React, { useEffect, useState } from 'react';
 import { Modal, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
@@ -9,6 +8,7 @@ import { Chip } from '@react-native-material/core';
 import { UserStudentType } from './Users';
 import Toast from 'react-native-root-toast';
 import baleService from '../services/BaleService';
+import axiosInstance from '../services/axiosInstance';
 
 type PropsModalAddEvent = {
     open: boolean,
@@ -21,8 +21,26 @@ type PropsModalAddEvent = {
 
 const ModalAddEvent = ({ open, onClose, db, reRender, user, eventData }: PropsModalAddEvent) => {
     const { gradients } = useTheme();
+    const [feedbacks, setFeedbacks] = useState<any[]>([]);
+    const [selectedFeedbacks, setSelectedFeedbacks] = useState<number[]>([]);
+    useEffect(() => {
+        if (open) {
+            axiosInstance.get('/api/feedbacks').then(res => {
+                setFeedbacks(res.data);
+            }).catch(err => console.log(err));
+        }
+    }, [open]);
+
     useEffect(() => {
         if (eventData) {
+            let selectedFeedbacks: number[] = [];
+            if (eventData.feedback) {
+                if (typeof eventData.feedback === 'string') {
+                    selectedFeedbacks = JSON.parse(eventData.feedback);
+                } else if (typeof eventData.feedback === 'number') {
+                    selectedFeedbacks = [eventData.feedback];
+                }
+            }
             setFormEvent({
                 ...formEvent,
                 eventName: eventData.eventName,
@@ -32,15 +50,16 @@ const ModalAddEvent = ({ open, onClose, db, reRender, user, eventData }: PropsMo
                 interpretation: eventData.interpretation,
                 score: eventData.score,
                 feedbackDescription: eventData.feedbackDescription,
-                feedback: eventData.feedback,
+                selectedFeedbacks,
                 created_At: eventData.created_At,
             });
+            setSelectedFeedbacks(selectedFeedbacks);
         }
     }, [eventData]);
 
     const [formEvent, setFormEvent] = useState({
         userId: user.id,
-        userName: user.fullName,//
+        userName: user.fullName,
         eventName: eventData ? eventData.eventName : '',
         eventPlace: eventData ? eventData.eventPlace : '',
         observer: eventData ? eventData.observer : '',
@@ -48,7 +67,7 @@ const ModalAddEvent = ({ open, onClose, db, reRender, user, eventData }: PropsMo
         interpretation: eventData ? eventData.interpretation : '',
         score: eventData ? eventData.score : 0,
         feedbackDescription: eventData ? eventData.feedbackDescription : '',
-        feedback: eventData ? eventData.feedback : 0,
+        selectedFeedbacks: [] as number[],
         created_At: eventData ? eventData.created_At : '',
     });
 
@@ -81,24 +100,6 @@ const ModalAddEvent = ({ open, onClose, db, reRender, user, eventData }: PropsMo
         },
     ];
 
-    let data2 = [
-        {
-            id: 1,
-            lable: 'بازخورد1',
-        },
-        {
-            id: 2,
-            lable: 'بازخورد2',
-        },
-        {
-            id: 3,
-            lable: 'بازخورد3',
-        },
-        {
-            id: 4,
-            lable: 'بازخورد4',
-        },
-    ];
     const validation = (data: any) => {
         if (!data.eventName) {
             setError({ ...error, eventName: 'نمیتواند خالی باشد.' })
@@ -124,15 +125,6 @@ const ModalAddEvent = ({ open, onClose, db, reRender, user, eventData }: PropsMo
             setError({ ...error, score: 'عملکرد انتخاب نشده است.' })
             return false
         }
-        // else if (data.score === 0) {
-        //     Toast.show('عملکرد نمیتواند خالی باشد ', {
-        //         duration: 2000,
-        //         backgroundColor: '#f9ca24',
-        //         animation: true,
-        //         containerStyle: { borderRadius: 10 , zIndex : 1 }
-        //     });
-        //     return false
-        // }
         else {
             setError({
                 eventName: '',
@@ -149,14 +141,11 @@ const ModalAddEvent = ({ open, onClose, db, reRender, user, eventData }: PropsMo
     };
 
     const SubmitAdd = () => {
-        console.log('bale', baleService.getMe());
-
-        return;
         if (validation(formEvent))
             db.transaction(
                 (tx: any) => {
                     tx.executeSql('insert into events (userId, userName, eventName, eventPlace, observer, eventText, interpretation, score, feedbackDescription, feedback, created_At) values (?,?,?,?,?,?,?,?,?,?,?)',
-                        [formEvent.userId, formEvent.userName, formEvent.eventName, formEvent.eventPlace, formEvent.observer, formEvent.eventText, formEvent.interpretation, formEvent.score, formEvent.feedbackDescription, formEvent.feedback, new Date().toISOString()]
+                        [formEvent.userId, formEvent.userName, formEvent.eventName, formEvent.eventPlace, formEvent.observer, formEvent.eventText, formEvent.interpretation, formEvent.score, formEvent.feedbackDescription, JSON.stringify(formEvent.selectedFeedbacks), new Date().toISOString()]
                     );
                     reRender();
                     Toast.show('رویداد با موفقیت اضافه شد ', {
@@ -166,10 +155,9 @@ const ModalAddEvent = ({ open, onClose, db, reRender, user, eventData }: PropsMo
                         containerStyle: { borderRadius: 10 },
                     });
                     onClose();
+                    // TODO: ارسال رویداد به بله و سرور
                     setFormEvent({
                         ...formEvent,
-                        // userId: 0,
-                        // userName: "",
                         eventName: '',
                         eventPlace: '',
                         observer: '',
@@ -177,9 +165,10 @@ const ModalAddEvent = ({ open, onClose, db, reRender, user, eventData }: PropsMo
                         interpretation: '',
                         score: 0,
                         feedbackDescription: '',
-                        feedback: 0,
+                        selectedFeedbacks: [],
                         created_At: '',
                     });
+                    setSelectedFeedbacks([]);
                 }, null);
         else
             Toast.show('لطفا تمام مقادیر را به درستی وارد کنید.', {
@@ -190,19 +179,17 @@ const ModalAddEvent = ({ open, onClose, db, reRender, user, eventData }: PropsMo
             });
     }
 
-
     const submitEdit = () => {
         if (validation(formEvent))
             db.transaction(
                 (tx: any) => {
                     tx.executeSql('update events set eventName = ?, eventPlace=?, observer=?, eventText=?, interpretation=?, score=?, feedbackDescription=?, feedback=? where id = ?;',
                         [formEvent.eventName, formEvent.eventPlace, formEvent.observer, formEvent.eventText, formEvent.interpretation,
-                        formEvent.score, formEvent.feedbackDescription, formEvent.feedback, eventData.id]
+                        formEvent.score, formEvent.feedbackDescription, JSON.stringify(formEvent.selectedFeedbacks), eventData.id]
                     );
                     reRender();
                     Toast.show('رویداد با موفقیت ویرایش شد ', {
                         duration: 2000,
-                        // duration: Toast.durations.SHORT,
                         backgroundColor: '#f9ca24',
                         animation: true,
                         containerStyle: { borderRadius: 10 },
@@ -210,8 +197,6 @@ const ModalAddEvent = ({ open, onClose, db, reRender, user, eventData }: PropsMo
                     onClose();
                     setFormEvent({
                         ...formEvent,
-                        // userId: 0,
-                        // userName: "",
                         eventName: '',
                         eventPlace: '',
                         observer: '',
@@ -219,38 +204,33 @@ const ModalAddEvent = ({ open, onClose, db, reRender, user, eventData }: PropsMo
                         interpretation: '',
                         score: 0,
                         feedbackDescription: '',
-                        feedback: 0,
+                        selectedFeedbacks: [],
                         created_At: '',
                     });
+                    setSelectedFeedbacks([]);
                 }, null);
         else
             Toast.show('لطفا تمام مقادیر را به درستی وارد کنید.', {
                 duration: 2000,
-                // duration: Toast.durations.SHORT,
                 backgroundColor: '#eee',
                 animation: true,
             });
     }
 
-
     return (
         <Modal visible={open} onDismiss={onClose} >
             <Block>
-                <View style={{
-                    flexDirection: 'row-reverse',
-                    justifyContent: 'space-between',
-                    margin: 35,
-                }}>
-                    <View style={{ flexDirection: 'column' }} >
-                        <Text font="IranSans" size={23} lineHeight={30} >
+                <View style={Styles.header}>
+                    <View style={Styles.headerContent}>
+                        <Text font="IranSans" size={23} lineHeight={30}>
                             {user.fullName}
                         </Text>
-                        <Text font="IranSans" size={18} color="gray" >
+                        <Text font="IranSans" size={18} color="gray">
                             {user.major} - {user.semester}
                         </Text>
                     </View>
                     <View>
-                        <TouchableOpacity onPress={onClose}  >
+                        <TouchableOpacity onPress={onClose}>
                             <FontAwesome name="remove" size={24} color="red" />
                         </TouchableOpacity>
                     </View>
@@ -259,7 +239,6 @@ const ModalAddEvent = ({ open, onClose, db, reRender, user, eventData }: PropsMo
                     <View>
                         <Input
                             danger={Boolean(error.eventName)}
-                            // placeholder={error.eventName}
                             onChangeText={(eventName) => setFormEvent({ ...formEvent, eventName })}
                             style={Styles.input1}
                             textAlign="right"
@@ -272,7 +251,6 @@ const ModalAddEvent = ({ open, onClose, db, reRender, user, eventData }: PropsMo
 
                         <Input
                             danger={Boolean(error.eventPlace)}
-                            // placeholder={error.eventPlace}
                             onChangeText={(eventPlace) => setFormEvent({ ...formEvent, eventPlace })}
                             style={Styles.input1}
                             textAlign="right"
@@ -285,7 +263,6 @@ const ModalAddEvent = ({ open, onClose, db, reRender, user, eventData }: PropsMo
 
                         <Input
                             danger={Boolean(error.observer)}
-                            // placeholder={error.observer}
                             onChangeText={(observer) => setFormEvent({ ...formEvent, observer })}
                             value={formEvent.observer}
                             style={Styles.input1}
@@ -298,11 +275,11 @@ const ModalAddEvent = ({ open, onClose, db, reRender, user, eventData }: PropsMo
 
                         <Input
                             danger={Boolean(error.eventText)}
-                            // placeholder={error.eventText}
                             onChangeText={(eventText) => setFormEvent({ ...formEvent, eventText })}
                             value={formEvent.eventText}
                             multiline
-                            style={Styles.input2}
+                            numberOfLines={4}
+                            style={Styles.textArea}
                             textAlign="right"
                             label="رویداد :" />
 
@@ -312,11 +289,11 @@ const ModalAddEvent = ({ open, onClose, db, reRender, user, eventData }: PropsMo
 
                         <Input
                             danger={Boolean(error.interpretation)}
-                            // placeholder={error.interpretation}
                             onChangeText={(interpretation) => setFormEvent({ ...formEvent, interpretation })}
                             value={formEvent.interpretation}
                             multiline
-                            style={Styles.input2}
+                            numberOfLines={4}
+                            style={Styles.textArea}
                             textAlign="right"
                             label="تفسیر :"
                         />
@@ -325,11 +302,9 @@ const ModalAddEvent = ({ open, onClose, db, reRender, user, eventData }: PropsMo
                             {error.interpretation}
                         </Text> : null}
 
-                        {/* <Input style={Styles.input1} textAlign='right' label="نمره :"/> */}
-
-                        <View>
-                            <Text bold style={{ marginHorizontal: 40 }} >عملکرد :</Text>
-                            <View style={{ flexDirection: 'row-reverse', justifyContent: 'center', marginVertical: 10 }} >
+                        <View style={Styles.sectionContainer}>
+                            <Text bold style={Styles.sectionTitle}>عملکرد :</Text>
+                            <View style={Styles.chipsContainer}>
                                 {data.map((index) => (
                                     <Chip
                                         label={index.lable}
@@ -340,41 +315,47 @@ const ModalAddEvent = ({ open, onClose, db, reRender, user, eventData }: PropsMo
                                     />
                                 ))}
                             </View>
+                            {error.score ? <Text font="IranSans" align="center" size={14} color="red">
+                                {error.score}
+                            </Text> : null}
                         </View>
-
 
                         <Input
                             onChangeText={(feedbackDescription) => setFormEvent({ ...formEvent, feedbackDescription })}
                             value={formEvent.feedbackDescription}
                             multiline
-                            style={Styles.input2}
+                            numberOfLines={5}
+                            style={Styles.textArea}
                             textAlign="right"
                             label="توضیح بازخورد :"
                         />
 
-
-                        <View>
-                            <Text bold style={{ marginHorizontal: 40 }} >بازخورد :</Text>
-                            <View style={{ flexDirection: 'row-reverse', justifyContent: 'center', marginVertical: 10 }} >
-                                {data2.map((index) => (
-                                    <Chip
-                                        label={index.lable}
-                                        key={index.id}
-                                        onPress={() => setFormEvent({ ...formEvent, feedback: index.id })}
-                                        color={formEvent.feedback === index.id ? '#fff' : 'black'}
-                                        style={formEvent.feedback === index.id ? Styles.chipActive : Styles.chipDeActive}
-                                    />
+                        <View style={Styles.sectionContainer}>
+                            <Text bold style={Styles.sectionTitle}>بازخورد :</Text>
+                            <View style={Styles.feedbackChipsWrapper}>
+                                {feedbacks.map((item) => (
+                                    <View key={item.id} style={Styles.feedbackChipItem}>
+                                        <Chip
+                                            label={item.title}
+                                            onPress={() => {
+                                                const isSelected = selectedFeedbacks.includes(item.id);
+                                                const newSelected = isSelected
+                                                    ? selectedFeedbacks.filter(id => id !== item.id)
+                                                    : [...selectedFeedbacks, item.id];
+                                                setSelectedFeedbacks(newSelected);
+                                                setFormEvent({ ...formEvent, selectedFeedbacks: newSelected });
+                                            }}
+                                            color={selectedFeedbacks.includes(item.id) ? '#fff' : 'black'}
+                                            style={selectedFeedbacks.includes(item.id) ? Styles.chipActive : Styles.chipDeActive}
+                                        />
+                                    </View>
                                 ))}
                             </View>
                         </View>
 
-                        {error.score ? <Text font="IranSans" align="center" size={14} color="red">
-                            {error.score}
-                        </Text> : null}
-
                         <View>
-                            <Button onPress={eventData ? submitEdit : SubmitAdd} gradient={gradients.primary} style={{ margin: 10, padding: 10, marginHorizontal: 30 }} >
-                                <Text color="#fff" font="Yekan" size={18} > ثبت رویداد</Text>
+                            <Button onPress={eventData ? submitEdit : SubmitAdd} gradient={gradients.primary} style={Styles.submitButton}>
+                                <Text color="#fff" font="Yekan" size={18}> ثبت رویداد</Text>
                             </Button>
                         </View>
                     </View>
@@ -383,26 +364,68 @@ const ModalAddEvent = ({ open, onClose, db, reRender, user, eventData }: PropsMo
         </Modal>
     )
 }
+
 const Styles = StyleSheet.create({
+    header: {
+        flexDirection: 'row-reverse',
+        justifyContent: 'space-between',
+        margin: 35,
+    },
+    headerContent: {
+        flexDirection: 'column',
+    },
     input1: {
         margin: 10,
         marginHorizontal: 40,
         fontFamily: 'Yekan',
     },
-    input2: {
+    textArea: {
         margin: 10,
         marginHorizontal: 40,
+        minHeight: 80,
+        textAlignVertical: 'top',
+        paddingTop: 10,
+    },
+    sectionContainer: {
+        marginVertical: 15,
+    },
+    sectionTitle: {
+        marginHorizontal: 40,
+        marginBottom: 10,
+    },
+    chipsContainer: {
+        flexDirection: 'row-reverse',
+        justifyContent: 'center',
+        flexWrap: 'wrap',
+        paddingHorizontal: 20,
+        marginVertical: 5,
+    },
+    feedbackChipsWrapper: {
+        flexDirection: 'row-reverse',
+        flexWrap: 'wrap',
+        paddingHorizontal: 30,
+        justifyContent: 'flex-start',
+    },
+    feedbackChipItem: {
+        marginVertical: 4,
+        marginHorizontal: 3,
     },
     chipActive: {
         backgroundColor: '#F35588',
-        margin: 1,
+        paddingHorizontal: 12,
+        paddingVertical: 6,
     },
     chipDeActive: {
-        margin: 1,
-
-
+        backgroundColor: '#f0f0f0',
+        paddingHorizontal: 12,
+        paddingVertical: 6,
+    },
+    submitButton: {
+        margin: 10,
+        padding: 10,
+        marginHorizontal: 30,
+        marginBottom: 30,
     },
 })
-
 
 export default ModalAddEvent;

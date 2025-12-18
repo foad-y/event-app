@@ -31,7 +31,7 @@ const Events = ({ route }: any) => {
       // tx.executeSql("drop table events");
       /** create table if not exist */
       tx.executeSql(
-        "create table if not exists events (id integer primary key not null, userId integer, userName text not null, eventName text not null, eventPlace text, observer text not null, eventText long text, interpretation long text, score integer, feedbackDescription long text, feedback integer, created_At text not null);"
+        "create table if not exists events (id integer primary key not null, userId integer, userName text not null, eventName text not null, eventPlace text, observer text not null, eventText long text, interpretation long text, score integer, feedbackDescription long text, feedback text, created_At text not null);"
       );//foreign key references users(id)
     });
   }, [])
@@ -153,5 +153,3 @@ const Events = ({ route }: any) => {
 }
 
 export default Events;
-
-
