@@ -26,8 +26,6 @@ axiosInstance.interceptors.request.use(
 // Add response interceptor for error handling
 axiosInstance.interceptors.response.use(
   (response) => {
-    console.log('response >>> ', response.data)
-    console.log('API Response:', response.status, response.config.url);
     return response;
   },
   (error) => {

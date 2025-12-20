@@ -1,14 +1,16 @@
-import React, { useState, useEffect } from "react";
-import { View } from "react-native";
-import { FlatList } from "react-native-gesture-handler";
-import { Block, Button, Text, Image } from "../components";
-import Fab from "../components/Fab";
-import { useTheme } from "../hooks";
-import Event from "./Event";
-import ModalAddEvent from "./ModalAddEvent";
-import useDbConnection from "../hooks/useDbConnection";
-import { useNavigation } from "@react-navigation/native";
-import { Flex } from "@react-native-material/core";
+/* eslint-disable react-native/no-inline-styles */
+/* eslint-disable prettier/prettier */
+import React, { useState, useEffect } from 'react';
+import { View } from 'react-native';
+import { FlatList } from 'react-native-gesture-handler';
+import { Block, Button, Text, Image } from '../components';
+import Fab from '../components/Fab';
+import { useTheme } from '../hooks';
+import Event from './Event';
+import ModalAddEvent from './ModalAddEvent';
+import useDbConnection from '../hooks/useDbConnection';
+import { useNavigation } from '@react-navigation/native';
+import { Flex } from '@react-native-material/core';
 
 const db = useDbConnection();
 
@@ -23,36 +25,46 @@ const Events = ({ route }: any) => {
   const [editData, setEditData] = useState(null);
   const [openDetails, setOpenDetails] = useState<boolean>(false);
 
-
-
-
   useEffect(() => {
     db.transaction((tx) => {
       // tx.executeSql("drop table events");
       /** create table if not exist */
+      // تغییر ساختار: score و feedback به صورت text ذخیره می‌شوند
       tx.executeSql(
-        "create table if not exists events (id integer primary key not null, userId integer, userName text not null, eventName text not null, eventPlace text, observer text not null, eventText long text, interpretation long text, score integer, feedbackDescription long text, feedback text, created_At text not null);"
-      );//foreign key references users(id)
+        `create table if not exists events (
+          id integer primary key not null, 
+          userId integer, 
+          userName text not null, 
+          eventName text not null, 
+          eventPlace text, 
+          observer text not null, 
+          eventText text, 
+          interpretation text, 
+          score text, 
+          feedbackDescription text, 
+          feedback text, 
+          created_At text not null
+        );`
+      );
     });
-  }, [])
+  }, []);
 
   useEffect(() => {
     db.transaction((tx) => {
-
-      /** selecet all events */
-      tx.executeSql(`select * from events where userId = ${User.id}`, [], (_, { rows }) => {
-        setEvents(rows._array);
-      });
-
+      /** select all events */
+      tx.executeSql(
+        `select * from events where userId = ?`,
+        [User.id],
+        (_, { rows }) => {
+          setEvents(rows._array);
+        }
+      );
     });
-  }, [reRender]);
-  console.log('events', events)
+  }, [reRender, User.id]);
 
   return (
     <Block safe marginTop={sizes.md}>
-      <View
-        style={{ margin: 5 }}
-      >
+      <View style={{ margin: 5 }}>
         <Block flex={0}>
           <Image
             background
@@ -121,21 +133,22 @@ const Events = ({ route }: any) => {
         </Block>
       </View>
 
-      {
-        events.length === 0 ?
-          <Flex fill style={{ alignItems: 'center', justifyContent: 'center' }} >
-            <View>
-              <Image
-                source={assets.photo5}
-                style={{ alignItems: 'center', justifyContent: 'center', width: 320, height: 320 }}
-              />
-            </View>
-          </Flex>
-          :
-          <FlatList
-            data={events}
-            style={{ paddingHorizontal: sizes.padding }}
-            renderItem={(event) => <Event
+      {events.length === 0 ? (
+        <Flex fill style={{ alignItems: 'center', justifyContent: 'center' }}>
+          <View>
+            <Image
+              source={assets.photo5}
+              style={{ alignItems: 'center', justifyContent: 'center', width: 320, height: 320 }}
+            />
+          </View>
+        </Flex>
+      ) : (
+        <FlatList
+          data={events}
+          keyExtractor={(item) => item.id.toString()}
+          style={{ paddingHorizontal: sizes.padding }}
+          renderItem={(event) => (
+            <Event
               setEditData={setEditData}
               db={db}
               data={event.item}
@@ -143,13 +156,22 @@ const Events = ({ route }: any) => {
               open={openDetails}
               onClose={() => setOpenDetails(false)}
               User={User}
-              reRender={() => setReRender(!reRender)} />}
-          />
-      }
+              reRender={() => setReRender(!reRender)}
+            />
+          )}
+        />
+      )}
       <Fab onClick={() => setOpen(true)} />
-      <ModalAddEvent eventData={editData} user={User} open={open || Boolean(editData)} db={db} onClose={editData ? () => setEditData(null) : () => setOpen(false)} reRender={() => setReRender(!reRender)} />
+      <ModalAddEvent
+        eventData={editData}
+        user={User}
+        open={open || Boolean(editData)}
+        db={db}
+        onClose={editData ? () => setEditData(null) : () => setOpen(false)}
+        reRender={() => setReRender(!reRender)}
+      />
     </Block>
-  )
-}
+  );
+};
 
 export default Events;
